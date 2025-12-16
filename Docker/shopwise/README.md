@@ -23,34 +23,11 @@ The prerequisite project provisions the foundational layer, including:
 The focus here is containerization, orchestration, and operations, not base networking.
 
 -------
-### 🚀 What This Project Demonstrates
-- Dockerizing a Laravel application using BuildKit secrets
-- Running serverless containers on Amazon ECS Fargate
-- Deploying behind an Application Load Balancer with HTTPS
-- Managing relational data with RDS MySQL (Multi-AZ)
-- Performing automated database migrations with Flyway
-- Implementing auto-scaling, logging, and monitoring
-- Making cost-aware architectural decisions (NAT, Fargate sizing, Spot)
-  
-⏱️ Deployment time: ~1–2 hours
-💰 Estimated cost: ~$145/month (optimized to ~$70–90 for dev)
-📊 Difficulty: Intermediate
-
---------
-
-### 🧭 How to Use This README
-
-- New here? → Start with Architecture Overview
-- Following the Medium article? → Jump to Deployment Flow
-- Debugging issues? → See Troubleshooting
-- Cost concerns? → Go to Cost Optimization
-
----------
 
 ### 🏗️ Architecture Overview
 
 **High-Level Architecture**
-(simple diagram)
+
 ```
   End Users
                       │
@@ -63,11 +40,24 @@ The focus here is containerization, orchestration, and operations, not base netw
                       │
           RDS MySQL (Multi-AZ, Private)
 `````
+  High-level system overview showing traffic flow and core components.
+  
+-------
 
+### 📖 Design & Implementation Walkthrough
 
+This project is fully documented in a detailed Medium article covering:
+- architecture decisions and trade-offs
+- security boundaries and networking choices
+- cost considerations and optimizations
+- deployment challenges and lessons learned
 
-**Detailed Architecture**
-(detailed diagram)
+👉 **Deploying a Production-Ready Laravel E-Commerce App on AWS with Docker, ECS, and RDS**  
+https://janeobikwelu.medium.com/deploying-a-production-ready-laravel-e-commerce-app-on-aws-with-docker-ecs-and-rds-f62d57c72d8c
+
+-------
+
+## Detailed Architecture
 
 <img width="476" height="690" alt="Screenshot 2025-12-15 at 08 52 23" src="https://github.com/user-attachments/assets/3437ebdf-14b4-4782-b0b4-0af322a010a4" />
 
@@ -91,24 +81,34 @@ The focus here is containerization, orchestration, and operations, not base netw
 All networking and IAM components are reused from the prerequisite project, mirroring how real teams evolve systems incrementally.
 
 
+--------
+
+
+### 🚀 What This Project Demonstrates
+- Dockerizing a Laravel application using BuildKit secrets
+- Running serverless containers on Amazon ECS Fargate
+- Deploying behind an Application Load Balancer with HTTPS
+- Managing relational data with RDS MySQL (Multi-AZ)
+- Performing automated database migrations with Flyway
+- Implementing auto-scaling, logging, and monitoring
+- Making cost-aware architectural decisions (NAT, Fargate sizing, Spot)
+  
+⏱️ Deployment time: ~1–2 hours
+💰 Estimated cost: ~$145/month (optimized to ~$70–90 for dev)
+📊 Difficulty: Intermediate
+
+--------
+
+### 🧭 How to Use This README
+
+- New here? → Start with Architecture Overview
+- Following the Medium article? → Jump to Deployment Flow
+- Debugging issues? → See Troubleshooting
+- Cost concerns? → Go to Cost Optimization
+
 -------
 
-
-### 📖 Design & Implementation Walkthrough
-
-This project is fully documented in a detailed Medium article covering:
-- architecture decisions and trade-offs
-- security boundaries and networking choices
-- cost considerations and optimizations
-- deployment challenges and lessons learned
-
-👉 **Deploying a Production-Ready Laravel E-Commerce App on AWS with Docker, ECS, and RDS**  
-https://janeobikwelu.medium.com/deploying-a-production-ready-laravel-e-commerce-app-on-aws-with-docker-ecs-and-rds-f62d57c72d8c
-
-
--------
-
-### ✨ Key Features**
+### ✨ Key Features
 
 **Application**
 - Full e-commerce workflow (products, cart, checkout)
@@ -124,7 +124,7 @@ https://janeobikwelu.medium.com/deploying-a-production-ready-laravel-e-commerce-
 
 --------
 
-### 🧰 Technology Stack**
+### 🧰 Technology Stack
 
 **Application**
 - Laravel 10.x (PHP 8.1+)
@@ -158,7 +158,7 @@ https://janeobikwelu.medium.com/deploying-a-production-ready-laravel-e-commerce-
 
 -------
 
-### 🚀 Deployment Flow (High Level)**
+### 🚀 Deployment Flow (High Level)
 - Create secrets in AWS Secrets Manager
 - Build Docker image locally using BuildKit
 - Push image to Amazon ECR
@@ -171,7 +171,7 @@ https://janeobikwelu.medium.com/deploying-a-production-ready-laravel-e-commerce-
 
 --------
 
-### 🔒 Security Highlights**
+### 🔒 Security Highlights
 - No public IPs on application or database layers
 - Secrets never stored in code, images, or environment variables
 - IAM roles with least privilege
@@ -180,7 +180,7 @@ https://janeobikwelu.medium.com/deploying-a-production-ready-laravel-e-commerce-
 
 -------
 
-### 📊 Monitoring & Operations**
+### 📊 Monitoring & Operations
 - CloudWatch metrics for ECS, ALB, RDS, and NAT Gateways
 - Centralized logging with CloudWatch Logs
 - Health checks and self-healing via ECS services
@@ -188,7 +188,7 @@ https://janeobikwelu.medium.com/deploying-a-production-ready-laravel-e-commerce-
 
 -------
 
-### 💰 Cost Optimization (Real-World Focus)**
+### 💰 Cost Optimization (Real-World Focus)
 Included strategies:
 - Fargate Spot for non-production workloads
 - NAT Gateway consolidation for dev/staging
@@ -198,7 +198,7 @@ Included strategies:
 This project explicitly documents why each cost exists and how to reduce it safely.
 
 -------
-### 🐛 Troubleshooting**
+### 🐛 Troubleshooting
 
 Common scenarios covered:
 - ECS tasks failing health checks
@@ -212,8 +212,13 @@ Each issue includes diagnosis steps and fixes, not just symptoms.
 
 ### 👤 Author
 
-Jane Obikwelu
-Cloud & Solutions Architecture Enthusiast
+**Jane Obikwelu**  
+Cloud Engineer | Aspiring Solutions Architect
 
-Medium: @janeobikwelu
-GitHub: @Dekasrepo
+- Medium: https://janeobikwelu.medium.com  
+- GitHub: https://github.com/Dekasrepo  
+
+📖 **Design & Deployment Walkthrough:**  
+Deploying a Production-Ready Laravel E-Commerce App on AWS with Docker, ECS, and RDS  
+https://janeobikwelu.medium.com/deploying-a-production-ready-laravel-e-commerce-app-on-aws-with-docker-ecs-and-rds-f62d57c72d8c 
+
