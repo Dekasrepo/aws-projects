@@ -67,7 +67,7 @@ Run each script from its own directory.
 
 ```bash
 cd Docker/nest-app
-AWS_REGION=eu-west-3 SECRET_NAME=dev-nest-secrets IMAGE_TAG=dev ./build-image.sh
+AWS_REGION=eu-west-3 SECRET_NAME=dev-nest-secrets IMAGE_TAG=dev bash ./build-image.sh
 ```
 
 ### ShopWise
@@ -98,7 +98,7 @@ Example:
 
 ```bash
 cd Docker/nest-app
-IMAGE_TAG=dev AWS_REGION=eu-west-3 ./push-image.sh
+IMAGE_TAG=dev AWS_REGION=eu-west-3 bash ./push-image.sh
 ```
 
 For ShopWise, run the same command from `Docker/shopwise`.
