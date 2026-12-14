@@ -37,7 +37,7 @@ Run from this directory:
 AWS_REGION=eu-west-3 \
 SECRET_NAME=dev-nest-secrets \
 IMAGE_TAG=dev \
-./build-image.sh
+bash ./build-image.sh
 ```
 
 Optional environment variables:
@@ -56,7 +56,7 @@ The database password is not read by the build script and is not embedded in the
 Create the ECR repository before running this command. The script intentionally fails if the repository does not exist.
 
 ```bash
-IMAGE_TAG=dev AWS_REGION=eu-west-3 ./push-image.sh
+IMAGE_TAG=dev AWS_REGION=eu-west-3 bash ./push-image.sh
 ```
 
 The script derives the AWS account ID from the active AWS CLI identity unless `AWS_ACCOUNT_ID` is explicitly set. It pushes the local image; it does not deploy ECS resources.
