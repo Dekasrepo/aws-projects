@@ -35,12 +35,12 @@ RUN --mount=type=secret,id=personal_access_token,required=true \
     git -c "http.extraheader=AUTHORIZATION: basic $auth" lfs pull; \
     unzip "${APPLICATION_CODE_FILE_NAME}.zip"; \
     cp -R "${APPLICATION_CODE_FILE_NAME}/." /var/www/html/; \
+    rm -f .env bootstrap/cache/config.php; \
     rm -rf "${APPLICATION_CODE_FILE_NAME}" "${APPLICATION_CODE_FILE_NAME}.zip" .git .gitattributes
 
 # Do not bake .env or database credentials into the image. Supply Laravel
 # configuration as ECS task environment variables and Secrets Manager values.
-RUN rm -f .env && \
-    mkdir -p storage bootstrap/cache /run/php-fpm && \
+RUN mkdir -p storage bootstrap/cache /run/php-fpm && \
     chown -R apache:apache storage bootstrap/cache && \
     chmod -R 775 storage bootstrap/cache
 
