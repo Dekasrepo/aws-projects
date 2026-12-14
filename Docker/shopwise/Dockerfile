@@ -32,7 +32,7 @@ RUN --mount=type=secret,id=personal_access_token,required=true \
     auth="$(printf 'x-access-token:%s' "$token" | base64 -w0)"; \
     git -c "http.extraheader=AUTHORIZATION: basic $auth" clone \
       "https://github.com/${GITHUB_USERNAME}/${REPOSITORY_NAME}.git" .; \
-    git lfs pull; \
+    git -c "http.extraheader=AUTHORIZATION: basic $auth" lfs pull; \
     unzip "${APPLICATION_CODE_FILE_NAME}.zip"; \
     cp -R "${APPLICATION_CODE_FILE_NAME}/." /var/www/html/; \
     rm -rf "${APPLICATION_CODE_FILE_NAME}" "${APPLICATION_CODE_FILE_NAME}.zip" .git .gitattributes
