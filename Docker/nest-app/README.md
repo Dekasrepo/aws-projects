@@ -37,7 +37,7 @@ Run from this directory:
 AWS_REGION=eu-west-3 \
 SECRET_NAME=dev-nest-secrets \
 IMAGE_TAG=dev \
-./build-image.sh
+bash ./build-image.sh
 ```
 
 Override the defaults with `IMAGE_TAG`, `GITHUB_USERNAME`, `REPOSITORY_NAME`, `APPLICATION_CODE_FILE_NAME`, `AWS_REGION` and `SECRET_NAME`.
@@ -47,7 +47,7 @@ Override the defaults with `IMAGE_TAG`, `GITHUB_USERNAME`, `REPOSITORY_NAME`, `A
 Create the ECR repository first. The script fails if it does not exist; it does not create AWS resources.
 
 ```bash
-IMAGE_TAG=dev AWS_REGION=eu-west-3 ./push-image.sh
+IMAGE_TAG=dev AWS_REGION=eu-west-3 bash ./push-image.sh
 ```
 
 The account ID is derived from the active AWS CLI identity unless `AWS_ACCOUNT_ID` is supplied. This command pushes an existing local image; it does not deploy an ECS task or service.
