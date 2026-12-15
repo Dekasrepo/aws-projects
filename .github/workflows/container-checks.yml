@@ -1,0 +1,51 @@
+name: Container project checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: container-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shell:
+    name: Validate shell scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check shell syntax
+        run: |
+          bash -n Docker/nest-app/build-image.sh
+          bash -n Docker/nest-app/push-image.sh
+          bash -n Docker/nest-app/start-services.sh
+          bash -n Docker/shopwise/build-image.sh
+          bash -n Docker/shopwise/push-image.sh
+          bash -n Docker/shopwise/start-services.sh
+      - name: Install ShellCheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes shellcheck
+      - name: Run ShellCheck
+        run: shellcheck -S error Docker/nest-app/*.sh Docker/shopwise/*.sh
+
+  dockerfiles:
+    name: Lint Dockerfiles
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint Nest Dockerfile
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: Docker/nest-app/Dockerfile
+          failure-threshold: error
+      - name: Lint ShopWise Dockerfile
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: Docker/shopwise/Dockerfile
+          failure-threshold: error

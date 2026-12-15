@@ -1,224 +1,88 @@
-## Production-Ready Laravel E-Commerce on AWS (Docker • ECS • RDS)
+# ShopWise — Laravel Container Build
 
-### ShopWise is a production-grade, containerized Laravel e-commerce application deployed on AWS using Docker, Amazon ECS (Fargate), and RDS MySQL.
+ShopWise is a Laravel e-commerce application packaged as a Docker image for a separate Amazon ECS deployment workflow.
 
-This project demonstrates how a real engineering team would take an existing AWS infrastructure and layer container orchestration, scalability, security, and cost awareness on top of it — not just how to “get an app running.”
+This directory contains the Dockerfile and scripts to retrieve the application archive from the private `multi-tier-app-code` repository, build the container image, and push it to Amazon ECR.
 
-------
-### ⚠️ Project Context (Read This First)
+> **Scope:** this repository folder handles container build and image publishing. It does not provision the VPC, ECS service, load balancer, RDS, DNS or certificates. The architecture described here is a target deployment design, not evidence of a currently running production system.
 
-This project is Part 2 of a multi-stage AWS production deployment series.
+## Container build flow
 
-It builds directly on the infrastructure created in:
-
-Deploying a Production-Ready E-Commerce Application on AWS: A Complete Guide
-
-The prerequisite project provisions the foundational layer, including:
-- VPC with public and private subnets (multi-AZ)
-- Route tables, Internet Gateway, and NAT Gateways
-- Security groups and IAM roles
-- EC2 Instance Connect Endpoint (EICE)
-
-👉 This repository assumes that infrastructure already exists.
-The focus here is containerization, orchestration, and operations, not base networking.
-
--------
-
-### 🏗️ Architecture Overview
-
-**High-Level Architecture**
-
+```mermaid
+flowchart TD
+    A[Private multi-tier-app-code repository] -->|Git and Git LFS| B[BuildKit]
+    C[Secrets Manager: Git read token] -->|Build secret mount| B
+    B --> D[ShopWise image]
+    D --> E[Amazon ECR]
+    E --> F[ECS Fargate task]
+    G[Secrets Manager: runtime app and DB secrets] --> F
+    F --> H[(Amazon RDS MySQL)]
+    I[Application Load Balancer] --> F
 ```
-  End Users
-                      │
-               Amazon Route 53
-                      │
-        Application Load Balancer (HTTPS)
-                      │
-        ECS Fargate (Laravel Application)
-               Auto Scaling Enabled
-                      │
-          RDS MySQL (Multi-AZ, Private)
-`````
-  High-level system overview showing traffic flow and core components.
-  
--------
 
-### 📖 Design & Implementation Walkthrough
+## Prerequisites
 
-This project is fully documented in a detailed Medium article covering:
-- architecture decisions and trade-offs
-- security boundaries and networking choices
-- cost considerations and optimizations
-- deployment challenges and lessons learned
+- Docker with BuildKit support.
+- AWS CLI v2 and an authenticated AWS identity.
+- `jq`.
+- Read access to the `dev-nest-secrets` secret (or the secret configured through `SECRET_NAME`).
+- The secret JSON must contain a non-empty `personal_access_token`.
+- The private source repository must contain `shopwise.zip` tracked with Git LFS.
 
-👉 **Deploying a Production-Ready Laravel E-Commerce App on AWS with Docker, ECS, and RDS**  
-https://janeobikwelu.medium.com/deploying-a-production-ready-laravel-e-commerce-app-on-aws-with-docker-ecs-and-rds-f62d57c72d8c
+## Build
 
--------
+Run from this directory:
 
-## Detailed Architecture
+```bash
+AWS_REGION=eu-west-3 \
+SECRET_NAME=dev-nest-secrets \
+IMAGE_TAG=dev \
+bash ./build-image.sh
+```
 
-<img width="476" height="690" alt="Screenshot 2025-12-15 at 08 52 23" src="https://github.com/user-attachments/assets/3437ebdf-14b4-4782-b0b4-0af322a010a4" />
+Optional environment variables:
 
+- `IMAGE_TAG`: local image tag (defaults to `dev`).
+- `GITHUB_USERNAME`: source repository owner (defaults to `Dekasrepo`).
+- `REPOSITORY_NAME`: source repository (defaults to `multi-tier-app-code`).
+- `APPLICATION_CODE_FILE_NAME`: archive name without `.zip` (defaults to `shopwise`).
+- `AWS_REGION`: Secrets Manager region (defaults to `eu-west-3`).
+- `SECRET_NAME`: Secrets Manager secret holding the Git read token.
 
-**Three-Tier AWS Architecture**
+The database password is not read by the build script and is not embedded in the image.
 
-**Public Layer**
+## Push to ECR
 
-- Application Load Balancer (HTTP → HTTPS)
-- NAT Gateways for outbound access
-  
-**Application Layer (Private Subnets)**
+Create the ECR repository before running this command. The script intentionally fails if the repository does not exist.
 
-- Dockerized Laravel app running on ECS Fargate
-- Auto-scaling based on CPU utilization
-- No public IPs
+```bash
+IMAGE_TAG=dev AWS_REGION=eu-west-3 bash ./push-image.sh
+```
 
-**Data Layer (Private Subnets)**
-- RDS MySQL (Multi-AZ)
-- Temporary migration server for Flyway
-All networking and IAM components are reused from the prerequisite project, mirroring how real teams evolve systems incrementally.
+The script derives the AWS account ID from the active AWS CLI identity unless `AWS_ACCOUNT_ID` is explicitly set. It pushes the local image; it does not deploy ECS resources.
 
+## Runtime configuration
 
---------
+Provide Laravel configuration through the ECS task definition. Use environment variables for non-sensitive values and Secrets Manager references for sensitive values.
 
+At minimum, review and provide:
 
-### 🚀 What This Project Demonstrates
-- Dockerizing a Laravel application using BuildKit secrets
-- Running serverless containers on Amazon ECS Fargate
-- Deploying behind an Application Load Balancer with HTTPS
-- Managing relational data with RDS MySQL (Multi-AZ)
-- Performing automated database migrations with Flyway
-- Implementing auto-scaling, logging, and monitoring
-- Making cost-aware architectural decisions (NAT, Fargate sizing, Spot)
-  
-⏱️ Deployment time: ~1–2 hours
-💰 Estimated cost: ~$145/month (optimized to ~$70–90 for dev)
-📊 Difficulty: Intermediate
+- `APP_ENV`, `APP_DEBUG`, `APP_KEY`, `APP_URL`.
+- `DB_CONNECTION=mysql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`.
+- `DB_PASSWORD` through a Secrets Manager reference.
 
---------
+The image removes the source archive's `.env` file so credentials cannot be carried into the image from the archive. Confirm the application's required environment variables before deploying.
 
-### 🧭 How to Use This README
+## Security decisions
 
-- New here? → Start with Architecture Overview
-- Following the Medium article? → Jump to Deployment Flow
-- Debugging issues? → See Troubleshooting
-- Cost concerns? → Go to Cost Optimization
+- Build token is mounted through Docker BuildKit, not passed as a build argument.
+- Git clone uses a temporary HTTP authorization header; Git metadata is removed in the same build layer.
+- Database secrets are injected at runtime, not during image build.
+- Application container exposes port 80 only.
+- The ECR push script does not automatically create repositories or other AWS resources.
 
--------
+## Limitations and validation
 
-### ✨ Key Features
+This is not a claim of production readiness. Before production use, validate the Docker build, Laravel startup, ECS task definition, IAM secret access, database connectivity, health checks, TLS termination, logging, image scanning and rollback procedure.
 
-**Application**
-- Full e-commerce workflow (products, cart, checkout)
-- Authentication and authorization
-- Admin dashboard
-
-**Platform / Infrastructure**
-- Serverless container orchestration with ECS Fargate
-- Secure secrets handling with AWS Secrets Manager
-- Private subnets and least-privilege security groups
-- CloudWatch logging, metrics, and alarms
-- Explicit cost optimization strategies
-
---------
-
-### 🧰 Technology Stack
-
-**Application**
-- Laravel 10.x (PHP 8.1+)
-- MySQL 8.0
-- Apache HTTP Server
-
-**AWS Services**
-- ECS (Fargate)
-- RDS MySQL
-- Application Load Balancer
-- ECR
-- Secrets Manager
-- CloudWatch
-- Route 53
-- ACM
-
-**DevOps**
-- Docker & BuildKit
-- Flyway (database migrations)
-- Bash automation scripts
-- AWS CLI
-
--------
-
-### 📦 Prerequisites**
-- AWS account with required IAM permissions
-- AWS CLI v2+
-- Docker v20+
-- Domain name with ACM SSL certificate
-- Completed prerequisite infrastructure project
-
--------
-
-### 🚀 Deployment Flow (High Level)
-- Create secrets in AWS Secrets Manager
-- Build Docker image locally using BuildKit
-- Push image to Amazon ECR
-- Configure ALB, target groups, and HTTPS
-- Create ECS cluster, task definition, and service
-- Run database migrations
-- Validate health checks and auto-scaling
-
-👉 Full step-by-step instructions are documented in the accompanying Medium article.
-
---------
-
-### 🔒 Security Highlights
-- No public IPs on application or database layers
-- Secrets never stored in code, images, or environment variables
-- IAM roles with least privilege
-- HTTPS enforced via ALB + ACM
-- ECS Exec and EICE used instead of bastion hosts
-
--------
-
-### 📊 Monitoring & Operations
-- CloudWatch metrics for ECS, ALB, RDS, and NAT Gateways
-- Centralized logging with CloudWatch Logs
-- Health checks and self-healing via ECS services
-- Alarms for CPU, error rates, and unhealthy targets
-
--------
-
-### 💰 Cost Optimization (Real-World Focus)
-Included strategies:
-- Fargate Spot for non-production workloads
-- NAT Gateway consolidation for dev/staging
-- ECS task right-sizing based on metrics
-- Log retention tuning
-- Scheduled shutdowns for non-prod environments
-This project explicitly documents why each cost exists and how to reduce it safely.
-
--------
-### 🐛 Troubleshooting
-
-Common scenarios covered:
-- ECS tasks failing health checks
-- RDS connectivity issues
-- Docker BuildKit secret failures
-- Unexpected NAT Gateway costs
-- ALB 502 errors
-Each issue includes diagnosis steps and fixes, not just symptoms.
-
--------
-
-### 👤 Author
-
-**Jane Obikwelu**  
-Cloud Engineer | Aspiring Solutions Architect
-
-- Medium: https://janeobikwelu.medium.com  
-- GitHub: https://github.com/Dekasrepo  
-
-📖 **Design & Deployment Walkthrough:**  
-Deploying a Production-Ready Laravel E-Commerce App on AWS with Docker, ECS, and RDS  
-https://janeobikwelu.medium.com/deploying-a-production-ready-laravel-e-commerce-app-on-aws-with-docker-ecs-and-rds-f62d57c72d8c 
-
+No Docker build, ECR push or AWS deployment was executed as part of the portfolio update.

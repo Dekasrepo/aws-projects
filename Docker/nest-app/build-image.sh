@@ -1,103 +1,52 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -Eeuo pipefail
 
-# ============================================
-# CONFIGURATION SECTION
-# ============================================
+# Run this script from its project directory (Docker/nest-app).
+IMAGE_NAME="${IMAGE_NAME:-nest}"
+IMAGE_TAG="${IMAGE_TAG:-dev}"
+GITHUB_USERNAME="${GITHUB_USERNAME:-Dekasrepo}"
+REPOSITORY_NAME="${REPOSITORY_NAME:-nest-app-code}"
+APPLICATION_CODE_FILE_NAME="${APPLICATION_CODE_FILE_NAME:-nest}"
+AWS_REGION="${AWS_REGION:-eu-west-3}"
+SECRET_NAME="${SECRET_NAME:-dev-nest-secrets}"
 
-# Docker Image Configuration
-export IMAGE_NAME="nest"
-export IMAGE_TAG="latest"
+for command in aws jq docker; do
+  command -v "$command" >/dev/null 2>&1 || {
+    echo "Required command not found: $command" >&2
+    exit 1
+  }
+done
 
-# GitHub Configuration
-export GITHUB_USERNAME="Dekasrepo"
-export REPOSITORY_NAME="nest-app-code"
-export APPLICATION_CODE_FILE_NAME="nest"
+if [[ -z "$SECRET_NAME" ]]; then
+  echo "Set SECRET_NAME to the Secrets Manager secret containing personal_access_token." >&2
+  exit 1
+fi
 
-# RDS Database Configuration
-export RDS_ENDPOINT="dev-nest-db.cz8imamwshze.eu-west-3.rds.amazonaws.com"
-export RDS_DB_NAME="applicationdb"
-export RDS_DB_USERNAME="admin"
-
-# Application Configuration
-export DOMAIN_NAME="www.jideka.com.ng"
-
-# AWS Secrets Manager Configuration
-export SECRET_NAME="dev-nest-secrets"
-export AWS_REGION="eu-west-3"
-
-# Color codes
-GREEN='\033[0;32m'
-CYAN='\033[0;36m'
-RED='\033[0;31m'
-NC='\033[0m' # No Color
-
-# ============================================
-# RETRIEVE SECRETS FROM AWS SECRETS MANAGER
-# ============================================
-
-echo -e "${CYAN}Starting Docker build process for $IMAGE_NAME application...${NC}"
-echo -e "${CYAN}Retrieving secrets from AWS Secrets Manager...${NC}"
-
-# Retrieve secret from Secrets Manager
-SECRET_JSON=$(aws secretsmanager get-secret-value \
-  --secret-id ${SECRET_NAME} \
-  --region ${AWS_REGION} \
+echo "Retrieving the GitHub read token from AWS Secrets Manager..."
+SECRET_JSON="$(aws secretsmanager get-secret-value \
+  --secret-id "$SECRET_NAME" \
+  --region "$AWS_REGION" \
   --query SecretString \
-  --output text 2>&1)
+  --output text)"
+PERSONAL_ACCESS_TOKEN="$(jq -er '.personal_access_token' <<<"$SECRET_JSON")"
+unset SECRET_JSON
 
-# Check if secret retrieval was successful
-if [ $? -ne 0 ]; then
-  echo -e "${RED}Error: Failed to retrieve secrets from AWS Secrets Manager${NC}"
+if [[ -z "$PERSONAL_ACCESS_TOKEN" ]]; then
+  echo "The secret does not contain a non-empty personal_access_token." >&2
   exit 1
 fi
 
-# Parse individual secrets using jq
-PERSONAL_ACCESS_TOKEN=$(echo $SECRET_JSON | jq -r '.personal_access_token')
-RDS_DB_PASSWORD=$(echo $SECRET_JSON | jq -r '.password')
-
-# Validate secrets were parsed correctly
-if [ -z "$PERSONAL_ACCESS_TOKEN" ] || [ -z "$RDS_DB_PASSWORD" ]; then
-  echo -e "${RED}Error: Failed to parse secrets from JSON${NC}"
-  exit 1
-fi
-
-echo -e "${GREEN}Secrets retrieved successfully!${NC}"
-
-# ============================================
-# BUILD DOCKER IMAGE WITH BUILDKIT SECRETS
-# ============================================
-
-echo -e "${CYAN}Building Docker image with BuildKit secrets...${NC}"
-
-# Enable BuildKit
 export DOCKER_BUILDKIT=1
+export PERSONAL_ACCESS_TOKEN
 
-# Set secrets as environment variables for BuildKit (will be mounted as secrets in the container)
-export PERSONAL_ACCESS_TOKEN_SECRET="$PERSONAL_ACCESS_TOKEN"
-export RDS_DB_PASSWORD_SECRET="$RDS_DB_PASSWORD"
-
-# Run the docker build command with BuildKit secrets
+echo "Building $IMAGE_NAME:$IMAGE_TAG (database secrets are injected at runtime, not during build)."
 docker build \
-  --secret id=personal_access_token,env=PERSONAL_ACCESS_TOKEN_SECRET \
-  --secret id=rds_db_password,env=RDS_DB_PASSWORD_SECRET \
+  --secret id=personal_access_token,env=PERSONAL_ACCESS_TOKEN \
   --build-arg GITHUB_USERNAME="$GITHUB_USERNAME" \
   --build-arg REPOSITORY_NAME="$REPOSITORY_NAME" \
   --build-arg APPLICATION_CODE_FILE_NAME="$APPLICATION_CODE_FILE_NAME" \
-  --build-arg RDS_ENDPOINT="$RDS_ENDPOINT" \
-  --build-arg RDS_DB_NAME="$RDS_DB_NAME" \
-  --build-arg RDS_DB_USERNAME="$RDS_DB_USERNAME" \
-  --build-arg DOMAIN_NAME="$DOMAIN_NAME" \
-  -t "${IMAGE_NAME}:${IMAGE_TAG}" \
+  --tag "$IMAGE_NAME:$IMAGE_TAG" \
   .
 
-# Clean up temporary environment variables
-unset PERSONAL_ACCESS_TOKEN_SECRET
-unset RDS_DB_PASSWORD_SECRET
-
-# Check if build was successful
-if [ $? -eq 0 ]; then
-  echo -e "${GREEN}Docker image $IMAGE_NAME built successfully!${NC}"
-else
-  echo -e "${RED}Docker build failed. Please check the error messages above.${NC}"
-  exit 1
-fi
+unset PERSONAL_ACCESS_TOKEN
+echo "Built $IMAGE_NAME:$IMAGE_TAG successfully."
